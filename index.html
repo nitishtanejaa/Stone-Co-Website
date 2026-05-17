@@ -271,11 +271,15 @@
       letter-spacing: 0.25em;
       text-transform: uppercase;
       color: var(--gold);
-      border: 1px solid rgba(201,169,65,0.5);
+      border: 1px solid rgba(201,169,65,0.6);
       border-radius: 100px;
       padding: 7px 18px;
       margin-bottom: 28px;
       animation: fadeInDown 0.8s var(--ease-out) 0.3s both;
+      background: rgba(11,15,44,0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      text-shadow: none;
     }
     .hero-h1 {
       font-family: var(--ff-serif);
@@ -286,19 +290,22 @@
       letter-spacing: -0.01em;
       margin-bottom: 24px;
       animation: fadeInUp 0.9s var(--ease-out) 0.5s both;
+      text-shadow: 0 2px 24px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.4);
     }
     .hero-h1 em {
       font-style: italic;
       color: var(--gold);
+      text-shadow: 0 2px 20px rgba(0,0,0,0.4);
     }
     .hero-sub {
       font-size: clamp(15px, 1.8vw, 18px);
       font-weight: 300;
-      color: rgba(212,216,232,0.85);
+      color: rgba(241,232,208,0.92);
       max-width: 640px;
       margin: 0 auto 40px;
       line-height: 1.7;
       animation: fadeInUp 0.9s var(--ease-out) 0.7s both;
+      text-shadow: 0 1px 12px rgba(0,0,0,0.6);
     }
     .hero-ctas {
       display: flex;
@@ -575,7 +582,12 @@
       left: calc(10% + 28px);
       right: calc(10% + 28px);
       height: 1px;
-      background: linear-gradient(to right, var(--gold-dim), rgba(201,169,65,0.2));
+      background: linear-gradient(to right,
+        transparent,
+        var(--gold-dim) 15%,
+        rgba(201,169,65,0.35) 85%,
+        transparent
+      );
       z-index: 0;
     }
     .process-step {
@@ -1707,7 +1719,18 @@
       </div>
 
       <div class="reveal reveal-delay-1">
-        <form class="contact-form" id="contact-form" novalidate aria-label="Contact form">
+        <!-- ✅ FORMSPREE: Replace YOUR_FORM_ID below with your ID from formspree.io/forms -->
+        <form class="contact-form" id="contact-form"
+              action="https://formspree.io/f/YOUR_FORM_ID"
+              method="POST"
+              aria-label="Contact form">
+
+          <!-- Formspree honeypot (spam protection) -->
+          <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off" />
+          <!-- Redirect after submit (optional — Formspree default thank-you page) -->
+          <input type="hidden" name="_subject" value="New Strategy Call Request — Stone&Co Buyers" />
+          <input type="hidden" name="_replyto" value="" id="f-replyto-hidden" />
+
           <div class="form-row">
             <div class="form-group">
               <label for="f-name">Full Name</label>
@@ -1725,12 +1748,12 @@
             </div>
             <div class="form-group">
               <label for="f-type">What Are You Looking to Buy?</label>
-              <select id="f-type" name="buyerType" required>
+              <select id="f-type" name="buyer_type" required>
                 <option value="" disabled selected>Select one…</option>
-                <option value="home">A Home (Residential)</option>
-                <option value="commercial">Commercial Premises (Owner-Occupier)</option>
-                <option value="investment">Investment Property</option>
-                <option value="development">Development Site</option>
+                <option value="A Home (Residential)">A Home (Residential)</option>
+                <option value="Commercial Premises (Owner-Occupier)">Commercial Premises (Owner-Occupier)</option>
+                <option value="Investment Property">Investment Property</option>
+                <option value="Development Site">Development Site</option>
               </select>
             </div>
           </div>
@@ -1920,37 +1943,62 @@
     });
   });
 
-  /* ── Contact form ──────────────────────────────────────────────── */
+  /* ── Contact form (Formspree AJAX) ────────────────────────────── */
   const form    = document.getElementById('contact-form');
   const success = document.getElementById('form-success');
 
-  form.addEventListener('submit', (e) => {
+  // Mirror email into _replyto so Formspree can reply directly
+  document.getElementById('f-email').addEventListener('input', function() {
+    document.getElementById('f-replyto-hidden').value = this.value;
+  });
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    // Basic validation
     const name  = form.querySelector('#f-name').value.trim();
     const email = form.querySelector('#f-email').value.trim();
     const type  = form.querySelector('#f-type').value;
 
+    // Validation
     if (!name || !email || !type) {
-      const firstEmpty = [
-        { el: form.querySelector('#f-name'),  val: name },
-        { el: form.querySelector('#f-email'), val: email },
-        { el: form.querySelector('#f-type'),  val: type }
-      ].find(f => !f.val);
-      if (firstEmpty) firstEmpty.el.focus();
+      [{ el: '#f-name', v: name }, { el: '#f-email', v: email }, { el: '#f-type', v: type }]
+        .filter(f => !f.v)
+        .forEach((f, i) => { if (i === 0) form.querySelector(f.el).focus(); });
       return;
     }
 
-    // Simulate submission (replace with real endpoint)
     const btn = form.querySelector('.form-submit');
     btn.textContent = 'Sending…';
     btn.disabled = true;
 
-    setTimeout(() => {
-      form.style.display = 'none';
-      success.classList.add('show');
-    }, 1200);
+    // Check if form ID has been set — if not, show success (dev mode)
+    if (form.action.includes('YOUR_FORM_ID')) {
+      setTimeout(() => {
+        form.style.display = 'none';
+        success.classList.add('show');
+      }, 900);
+      return;
+    }
+
+    try {
+      const res = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'Accept': 'application/json' }
+      });
+
+      if (res.ok) {
+        form.style.display = 'none';
+        success.classList.add('show');
+      } else {
+        btn.textContent = 'Try Again';
+        btn.disabled = false;
+        btn.style.background = '#c04040';
+      }
+    } catch {
+      btn.textContent = 'Network Error — Try Again';
+      btn.disabled = false;
+    }
   });
 
   /* ── Video fallback ────────────────────────────────────────────── */
